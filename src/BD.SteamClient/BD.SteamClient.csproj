@@ -48,9 +48,6 @@
 		<Compile Include="..\ImplicitUsings.ReactiveUI.cs">
 			<LinkBase>Properties</LinkBase>
 		</Compile>
-		<Compile Include="..\ImplicitUsings.Common.Mvvm.cs">
-			<LinkBase>Properties</LinkBase>
-		</Compile>
 	</ItemGroup>
 
 	<ItemGroup>
@@ -83,12 +80,10 @@
 		<PackageReference Include="BD.Common.Primitives" />
 		<PackageReference Include="BD.Common.Security" />
 		<PackageReference Include="BD.Common.Toast" />
-		<PackageReference Include="BD.Common.Mvvm" />
-		<PackageReference Include="BD.Common.Mvvm.ReactiveUI" />
 		<PackageReference Include="Google.Protobuf" />
 		<PackageReference Include="AngleSharp" />
-		<PackageReference Include="ReactiveUI" />
-		<PackageReference Include="ReactiveUI.Fody" />
+		<PackageReference Include="DynamicData" />
+		<PackageReference Include="ReactiveUI.Reactive" />
 		<PackageReference Include="SteamKit2" />
 	</ItemGroup>
 
