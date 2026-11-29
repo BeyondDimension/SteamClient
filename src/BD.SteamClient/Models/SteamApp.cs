@@ -19,6 +19,8 @@ public class SteamApp : ReactiveObject
 
     const string NodeName = "name";
 
+    const string NodeNameLocalized = "name_localized";
+
     const string NodeParentId = "parent";
 
     const string NodePlatforms = "oslist";
@@ -60,9 +62,18 @@ public class SteamApp : ReactiveObject
                 _Name = value;
                 SortAs = value;
                 this.RaisePropertyChanged();
+                this.RaisePropertyChanged(nameof(DisplayName));
             }
         }
     }
+
+    public IReadOnlyDictionary<string, string>? LocalizedNames { get; set; }
+
+    /// <summary>
+    /// Steam language key used to resolve <see cref="DisplayName"/> (e.g. "schinese", "english", "japanese").
+    /// When null, resolves from <see cref="CultureInfo.CurrentUICulture"/>.
+    /// </summary>
+    public static string? PreferredSteamLanguage { get; set; }
 
     string? _SortAs;
 
@@ -181,7 +192,118 @@ public class SteamApp : ReactiveObject
         set => this.RaiseAndSetIfChanged(ref _IsEdited, value);
     }
 
-    public string DisplayName => string.IsNullOrEmpty(Name) ? AppId.ToString() : Name;
+    public string DisplayName => GetLocalizedDisplayName(PreferredSteamLanguage);
+
+    public string GetLocalizedDisplayName(string? steamLanguage = null)
+    {
+        if (
+#if (WINDOWS || MACCATALYST || MACOS || LINUX) && !(IOS || ANDROID)
+            originalEditValues?.Name == null &&
+#endif
+            LocalizedNames is { Count: > 0 })
+        {
+            var lang = string.IsNullOrWhiteSpace(steamLanguage)
+                ? ResolveSteamLanguage(CultureInfo.CurrentUICulture)
+                : steamLanguage;
+
+            if (TryGetLocalizedName(lang, out var localized))
+                return localized;
+        }
+
+        return string.IsNullOrEmpty(Name) ? AppId.ToString() : Name;
+    }
+
+    public bool TryGetLocalizedName(string? steamLanguage, out string localizedName)
+    {
+        localizedName = string.Empty;
+        if (string.IsNullOrWhiteSpace(steamLanguage) || LocalizedNames is not { Count: > 0 })
+            return false;
+
+        if (LocalizedNames.TryGetValue(steamLanguage, out var value) && !string.IsNullOrWhiteSpace(value))
+        {
+            localizedName = value;
+            return true;
+        }
+
+        var fallbackKey = steamLanguage.ToLowerInvariant() switch
+        {
+            "schinese" => "sc_schinese",
+            "sc_schinese" => "schinese",
+            "latam" => "spanish",
+            "spanish" => "latam",
+            "brazilian" => "portuguese",
+            "portuguese" => "brazilian",
+            _ => null,
+        };
+
+        if (fallbackKey != null && LocalizedNames.TryGetValue(fallbackKey, out value) && !string.IsNullOrWhiteSpace(value))
+        {
+            localizedName = value;
+            return true;
+        }
+
+        return false;
+    }
+
+    public static string ResolveSteamLanguage(CultureInfo? culture)
+    {
+        if (culture == null || string.IsNullOrWhiteSpace(culture.Name))
+            return "english";
+
+        var name = culture.Name;
+        var iso = culture.TwoLetterISOLanguageName;
+
+        if (string.Equals(iso, "zh", StringComparison.OrdinalIgnoreCase))
+        {
+            if (name.Contains("Hant", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("TW", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("HK", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("MO", StringComparison.OrdinalIgnoreCase))
+            {
+                return "tchinese";
+            }
+            return "schinese";
+        }
+
+        if (string.Equals(iso, "pt", StringComparison.OrdinalIgnoreCase))
+        {
+            return name.Contains("BR", StringComparison.OrdinalIgnoreCase) ? "brazilian" : "portuguese";
+        }
+
+        if (string.Equals(iso, "es", StringComparison.OrdinalIgnoreCase))
+        {
+            return name.Contains("419", StringComparison.OrdinalIgnoreCase) ? "latam" : "spanish";
+        }
+
+        return iso.ToLowerInvariant() switch
+        {
+            "en" => "english",
+            "ja" => "japanese",
+            "ko" => "koreana",
+            "ru" => "russian",
+            "it" => "italian",
+            "de" => "german",
+            "fr" => "french",
+            "pl" => "polish",
+            "tr" => "turkish",
+            "uk" => "ukrainian",
+            "th" => "thai",
+            "vi" => "vietnamese",
+            "nl" => "dutch",
+            "sv" => "swedish",
+            "da" => "danish",
+            "fi" => "finnish",
+            "nb" or "nn" or "no" => "norwegian",
+            "cs" => "czech",
+            "hu" => "hungarian",
+            "ro" => "romanian",
+            "bg" => "bulgarian",
+            "el" => "greek",
+            "id" => "indonesian",
+            "ar" => "arabic",
+            _ => "english",
+        };
+    }
 
     //string? _baseDLSSVersion;
 
@@ -420,6 +542,7 @@ public class SteamApp : ReactiveObject
         originalEditValues = edit.IsEmpty ? null : edit.OriginalFields(this);
         edit.ApplyTo(this);
         IsEdited = !edit.IsEmpty;
+        this.RaisePropertyChanged(nameof(DisplayName));
     }
 
     /// <summary>
@@ -654,6 +777,7 @@ public class SteamApp : ReactiveObject
             var ufs = appInfo?.GetPropertyValue<SteamAppPropertyTable?>("ufs");
 
             Name = common?.GetPropertyValue(NodeName, string.Empty) ?? string.Empty;
+            LocalizedNames = ExtractLocalizedNames(common, appInfo);
             SortAs = common?.GetPropertyValue(NodeSortAs, string.Empty) ?? string.Empty;
             if (string.IsNullOrEmpty(SortAs) || string.Equals(SortAs, Name, StringComparison.Ordinal))
             {
@@ -744,8 +868,38 @@ public class SteamApp : ReactiveObject
             originalEditValues = SteamAppEditProperties.ReadOriginals(appInfo);
             BaseName = originalEditValues?.Name ?? Name;
             IsEdited = originalEditValues != null;
+            this.RaisePropertyChanged(nameof(DisplayName));
         }
         return this;
+    }
+
+    static IReadOnlyDictionary<string, string>? ExtractLocalizedNames(SteamAppPropertyTable? common, SteamAppPropertyTable? appInfo)
+    {
+        var table = common?.GetPropertyValue<SteamAppPropertyTable?>(NodeNameLocalized);
+        if (table == null && appInfo != null)
+        {
+            var marker = appInfo.GetPropertyValue<SteamAppPropertyTable?>("steam_edit");
+            var originals = marker?.GetPropertyValue<SteamAppPropertyTable?>("wtts_original");
+            table = originals?.GetPropertyValue<SteamAppPropertyTable?>(NodeNameLocalized)
+                ?.GetPropertyValue<SteamAppPropertyTable?>(NodeNameLocalized)
+                ?? marker?.GetPropertyValue<SteamAppPropertyTable?>("base_name_localized");
+        }
+
+        if (table == null)
+            return null;
+
+        Dictionary<string, string>? result = null;
+        foreach (var prop in table.Properties)
+        {
+            if (prop.PropertyType != SteamAppPropertyType.String || string.IsNullOrWhiteSpace(prop.Name))
+                continue;
+            var value = prop.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(value))
+                continue;
+            result ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            result[prop.Name] = value;
+        }
+        return result;
     }
 
     internal static SteamApp FromShardedAppInfo(uint id, SteamAppPropertyTable properties,

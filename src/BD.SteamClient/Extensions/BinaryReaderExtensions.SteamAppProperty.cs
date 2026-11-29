@@ -233,7 +233,7 @@ public static partial class BinaryReaderExtensions
             "steam_edit" => AppInfoPart.All,
             _ => AppInfoPart.Skip,
         },
-        AppInfoPart.Common when name is "name" or "sortas" or "parent" or "type" or "oslist" => AppInfoPart.All,
+        AppInfoPart.Common when name is "name" or "name_localized" or "sortas" or "parent" or "type" or "oslist" => AppInfoPart.All,
         AppInfoPart.Extended when name is "developer" or "publisher" => AppInfoPart.All,
         AppInfoPart.Config when name == "launch" => AppInfoPart.All,
         AppInfoPart.Ufs when name is "quota" or "maxnumfiles" or "savefiles" => AppInfoPart.All,
