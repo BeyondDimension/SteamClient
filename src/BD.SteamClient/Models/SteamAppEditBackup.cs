@@ -8,10 +8,11 @@ namespace BD.SteamClient.Models;
 public static class SteamAppEditBackup
 {
     // Old .stmbak files and modifications.vdf share the same three-slot row contract.
-    static readonly MessagePackSerializerOptions legacyOptions = Serializable.lz4Options.WithResolver(
+    static readonly MessagePackSerializerOptions legacyOptions = new MessagePackSerializerOptions(
         CompositeResolver.Create(
             [new MessagePack.Formatters.ListFormatter<ModifiedApp>(), new ModifiedAppFormatter()],
-            [BuiltinResolver.Instance]));
+            [BuiltinResolver.Instance]))
+        .WithCompression(MessagePackCompression.Lz4BlockArray);
 
     public static IReadOnlyDictionary<uint, SteamAppEdit> Read(Stream source) => ReadEdits(source);
 

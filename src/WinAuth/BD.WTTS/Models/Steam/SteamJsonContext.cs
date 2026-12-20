@@ -2,7 +2,7 @@ using WinAuth;
 
 namespace BD.WTTS.Models;
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(SteamGetRsaKeyJsonStruct))]
 [JsonSerializable(typeof(SteamDoLoginJsonStruct))]
 [JsonSerializable(typeof(SteamDoLoginOauthJsonStruct))]

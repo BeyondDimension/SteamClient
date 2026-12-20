@@ -5,7 +5,7 @@ using BD.SteamClient.Models.SteamGridDB;
 
 namespace BD.SteamClient.Models;
 
-[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(JsonObject))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(InventoryPageResponse))]
@@ -21,6 +21,7 @@ internal partial class SteamWebJsonContext : JsonSerializerContext
 {
 }
 
+[JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(SteamAuthenticatorServiceImpl.SteamAccessToken))]
 [JsonSerializable(typeof(SteamAuthenticatorServiceImpl.GenerateAccessTokenForAppResponse))]
 [JsonSerializable(typeof(TradeHistory))]
